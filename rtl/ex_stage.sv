@@ -20,7 +20,9 @@ module ex_stage import rv32i_pkg::*; (
     output logic [31:0] alu_result,
     output logic [31:0] store_data,
     output logic [31:0] jump_target,
-    output logic        jump_taken
+    output logic        jump_taken,
+    output logic        branch_taken,
+    output logic [31:0] branch_target
 );
 
   logic [31:0] rs1_fwd, rs2_fwd;
@@ -61,5 +63,25 @@ module ex_stage import rv32i_pkg::*; (
     if (ctrl.opa_sel == OP_A_RS1) jump_target = (rs1_fwd + imm) & ~32'd1;
     else                          jump_target = pc + imm;
   end
+
+  // ---------------- Branch comparator (Phase 2) ----------------
+  // Uses the forwarded operands (rs1_fwd / rs2_fwd), so branches see
+  // EX/MEM and MEM/WB forwarding exactly like ALU instructions do.
+  logic br_cond;
+
+  always_comb begin
+    unique case (ctrl.branch_funct3)
+      3'b000:  br_cond = (rs1_fwd == rs2_fwd);                    // BEQ
+      3'b001:  br_cond = (rs1_fwd != rs2_fwd);                    // BNE
+      3'b100:  br_cond = ($signed(rs1_fwd) <  $signed(rs2_fwd));  // BLT
+      3'b101:  br_cond = ($signed(rs1_fwd) >= $signed(rs2_fwd));  // BGE
+      3'b110:  br_cond = (rs1_fwd <  rs2_fwd);                    // BLTU
+      3'b111:  br_cond = (rs1_fwd >= rs2_fwd);                    // BGEU
+      default: br_cond = 1'b0;
+    endcase
+  end
+
+  assign branch_taken  = ctrl.is_branch && br_cond;
+  assign branch_target = pc + imm;
 
 endmodule : ex_stage
