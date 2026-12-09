@@ -336,4 +336,31 @@ module core_top import rv32i_pkg::*; (
       .bubble_ex      (bubble_ex)
   );
 
+  // ============== Performance counters (simulation statistics) ==============
+  // Read by tb/tb_core.sv when EBREAK retires. They do not affect the datapath.
+  logic [31:0] perf_retired;      // instructions that reached WB (valid)
+  logic [31:0] perf_branches;     // conditional branches resolved in EX
+  logic [31:0] perf_taken;        // ... of which taken
+  logic [31:0] perf_mispredicts;  // ... of which mispredicted (2-cycle flush each)
+  logic [31:0] perf_jumps;        // JAL / JALR (always redirect from EX, never predicted)
+  logic [31:0] perf_load_stalls;  // load-use stall cycles
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      perf_retired     <= 32'd0;
+      perf_branches    <= 32'd0;
+      perf_taken       <= 32'd0;
+      perf_mispredicts <= 32'd0;
+      perf_jumps       <= 32'd0;
+      perf_load_stalls <= 32'd0;
+    end else begin
+      if (memwb_valid_q)                  perf_retired     <= perf_retired     + 32'd1;
+      if (br_valid_ex)                    perf_branches    <= perf_branches    + 32'd1;
+      if (br_valid_ex && branch_taken_ex) perf_taken       <= perf_taken       + 32'd1;
+      if (br_mispredict_ex)               perf_mispredicts <= perf_mispredicts + 32'd1;
+      if (idex_valid_q && jump_taken_ex)  perf_jumps       <= perf_jumps       + 32'd1;
+      if (stall_if && !redirect_ex)       perf_load_stalls <= perf_load_stalls + 32'd1; // a stall overridden by a trap flush costs nothing
+    end
+  end
+
 endmodule : core_top
