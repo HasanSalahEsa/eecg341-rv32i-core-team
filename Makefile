@@ -4,11 +4,21 @@
 VERILATOR  = verilator
 PYTHON     ?= python3
 TOP_MODULE ?= tb_core
-BUILD_DIR  = obj_dir
+# PRED=dynamic (default): 2-bit BHT + BTB.  PRED=static: always not-taken.
+# Each mode has its own build directory, so switching never needs a clean.
+PRED ?= dynamic
+ifeq ($(PRED),static)
+  BUILD_DIR = obj_static
+  VDEFS     = +define+STATIC_BP
+else
+  BUILD_DIR = obj_dir
+  VDEFS     =
+endif
 SIM_BIN    = $(BUILD_DIR)/V$(TOP_MODULE)
 
 PROGRAM    ?= tb/programs/sample_hazards.s
 MAX_CYCLES ?= 1000
+TRAP_VECTOR ?= 0x4
 
 # List rv32i_pkg.sv first so all modules see shared types
 RTL_SRCS = rtl/rv32i_pkg.sv \
@@ -34,7 +44,7 @@ VFLAGS = --binary --timing --trace --assert -Wall \
          --timescale 1ns/1ps \
          -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM \
          --top-module $(TOP_MODULE) \
-         --Mdir $(BUILD_DIR)
+         --Mdir $(BUILD_DIR) $(VDEFS)
 
 .PHONY: all build test assemble clean
 
@@ -46,10 +56,10 @@ $(SIM_BIN): $(RTL_SRCS) $(TB_SRCS)
 	$(VERILATOR) $(VFLAGS) $(RTL_SRCS) $(TB_SRCS)
 
 test: build
-	$(PYTHON) sw/run_test.py $(PROGRAM) --sim $(SIM_BIN) --max-cycles $(MAX_CYCLES)
+	$(PYTHON) sw/run_test.py $(PROGRAM) --sim $(SIM_BIN) --max-cycles $(MAX_CYCLES) --trap-vector $(TRAP_VECTOR)
 
 assemble:
 	$(PYTHON) sw/asm.py $(PROGRAM)
 
 clean:
-	rm -rf $(BUILD_DIR) *.vcd retire_log.txt golden_log.txt
+	rm -rf obj_dir obj_static *.vcd retire_log.txt golden_log.txt

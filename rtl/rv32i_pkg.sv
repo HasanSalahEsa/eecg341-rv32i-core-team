@@ -54,4 +54,15 @@ package rv32i_pkg;
     logic        illegal;       // Phase 2: Illegal instruction exception
   } ctrl_t;
 
+  // ---------------- Exception handling (Phase 2) ----------------
+  // Every exception redirects the PC to this fixed handler address.
+  // MUST match TRAP_VECTOR in the Makefile (it is passed to golden_model.py).
+  localparam logic [31:0] TRAP_VECTOR = 32'h0000_0004;
+
+  // Exception causes (RISC-V mcause encodings), visible in the waveform
+  localparam logic [3:0] CAUSE_ILLEGAL          = 4'd2;
+  localparam logic [3:0] CAUSE_LOAD_MISALIGNED  = 4'd4;
+  localparam logic [3:0] CAUSE_STORE_MISALIGNED = 4'd6;
+  localparam logic [3:0] CAUSE_ECALL            = 4'd11;
+
 endpackage : rv32i_pkg
