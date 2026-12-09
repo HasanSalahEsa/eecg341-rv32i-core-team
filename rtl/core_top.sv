@@ -19,6 +19,7 @@ module core_top import rv32i_pkg::*; (
   logic [31:0] branch_target_ex;
   logic        redirect_ex;          // any EX-stage PC redirect (jump / branch mispredict)
   logic [31:0] redirect_target_ex;
+  logic        ex_misaligned;
 
   if_stage if_stage_inst (
       .clk           (clk),
@@ -138,7 +139,8 @@ module core_top import rv32i_pkg::*; (
       .jump_target   (jump_target_ex),
       .jump_taken    (jump_taken_ex),
       .branch_taken  (branch_taken_ex),
-      .branch_target (branch_target_ex)
+      .branch_target (branch_target_ex),
+      .misaligned    (ex_misaligned)
   );
 
   // ============== Branch resolution & redirect (Phase 2) ==============
@@ -152,8 +154,45 @@ module core_top import rv32i_pkg::*; (
   assign br_pred_next_ex   = idex_pc_q + 32'd4;
   assign br_mispredict_ex  = br_valid_ex && (br_actual_next_ex != br_pred_next_ex);
 
-  assign redirect_ex        = jump_taken_ex || br_mispredict_ex;
-  assign redirect_target_ex = br_mispredict_ex ? br_actual_next_ex : jump_target_ex;
+  // ============== Exceptions (Phase 2) ==============
+  // Detected in EX for the oldest non-retired instruction, so every older
+  // instruction is already in MEM/WB (precise) and every younger one is in
+  // IF/ID or ID/EX (flushed by redirect_ex).
+  logic       trap_ex;
+  logic [3:0] trap_cause_ex;
+
+  assign trap_ex = idex_valid_q &&
+                   (idex_ctrl_q.illegal || idex_ctrl_q.is_ecall || ex_misaligned);
+
+  always_comb begin
+    if      (idex_ctrl_q.illegal)   trap_cause_ex = CAUSE_ILLEGAL;
+    else if (idex_ctrl_q.is_ecall)  trap_cause_ex = CAUSE_ECALL;
+    else if (idex_ctrl_q.mem_write) trap_cause_ex = CAUSE_STORE_MISALIGNED;
+    else                            trap_cause_ex = CAUSE_LOAD_MISALIGNED;
+  end
+
+  // Debug-only trap status (visible in the waveform; not architectural CSRs)
+  logic [31:0] trap_pc_q;
+  logic [3:0]  trap_cause_q;
+  logic [15:0] trap_count_q;
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      trap_pc_q    <= 32'd0;
+      trap_cause_q <= 4'd0;
+      trap_count_q <= 16'd0;
+    end else if (trap_ex) begin
+      trap_pc_q    <= idex_pc_q;
+      trap_cause_q <= trap_cause_ex;
+      trap_count_q <= trap_count_q + 16'd1;
+    end
+  end
+
+  // Redirect priority: exception > branch mispredict > jump
+  assign redirect_ex        = trap_ex || jump_taken_ex || br_mispredict_ex;
+  assign redirect_target_ex = trap_ex          ? TRAP_VECTOR :
+                              br_mispredict_ex ? br_actual_next_ex :
+                                                 jump_target_ex;
 
   // ============== EX/MEM register ==============
   logic        exmem_valid_q;
@@ -162,6 +201,16 @@ module core_top import rv32i_pkg::*; (
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
+      exmem_valid_q      <= 1'b0;
+      exmem_ctrl_q       <= '0;
+      exmem_alu_result_q <= 32'd0;
+      exmem_store_data_q <= 32'd0;
+      exmem_pc4_q        <= 32'd0;
+      exmem_rd_addr_q    <= 5'd0;
+    end else if (trap_ex) begin
+      // Precise exception: the faulting instruction is squashed here, so it
+      // never reaches MEM/WB (no register write, no memory write, no retire).
+      // Older instructions (already in MEM/WB) complete normally.
       exmem_valid_q      <= 1'b0;
       exmem_ctrl_q       <= '0;
       exmem_alu_result_q <= 32'd0;

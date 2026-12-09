@@ -22,7 +22,8 @@ module ex_stage import rv32i_pkg::*; (
     output logic [31:0] jump_target,
     output logic        jump_taken,
     output logic        branch_taken,
-    output logic [31:0] branch_target
+    output logic [31:0] branch_target,
+    output logic        misaligned
 );
 
   logic [31:0] rs1_fwd, rs2_fwd;
@@ -83,5 +84,11 @@ module ex_stage import rv32i_pkg::*; (
 
   assign branch_taken  = ctrl.is_branch && br_cond;
   assign branch_target = pc + imm;
+
+  // ---------------- Misaligned load/store detection (Phase 2) ----------------
+  // mem_size: 00 = byte, 01 = half (needs addr[0] == 0), 10 = word (needs addr[1:0] == 0)
+  assign misaligned = (ctrl.mem_read || ctrl.mem_write) &&
+                      (((ctrl.mem_size == 2'b10) && (alu_result[1:0] != 2'b00)) ||
+                       ((ctrl.mem_size == 2'b01) &&  alu_result[0]));
 
 endmodule : ex_stage
