@@ -4,16 +4,30 @@
 VERILATOR  = verilator
 PYTHON     ?= python3
 TOP_MODULE ?= tb_core
+# ---- Build-time options (each combination gets its own build dir) ----
 # PRED=dynamic (default): 2-bit BHT + BTB.  PRED=static: always not-taken.
-# Each mode has its own build directory, so switching never needs a clean.
-PRED ?= dynamic
+# CACHE=on (default): TLB + D-cache.        CACHE=off: no TLB/cache, every
+#                                           load/store pays MEM_LAT cycles.
+# MEM_LAT   : extra cycles per backing-memory access (0 + CACHE=off = ideal memory)
+# SETS/ASSOC: cache geometry (ASSOC 1 = direct-mapped, 2 = 2-way)
+# TLB       : TLB entries     PAGE_BITS: log2(page size)
+PRED      ?= dynamic
+CACHE     ?= on
+MEM_LAT   ?= 3
+SETS      ?= 16
+ASSOC     ?= 1
+TLB       ?= 8
+PAGE_BITS ?= 8
+
+VDEFS = +define+MEM_LATENCY=$(MEM_LAT) +define+CACHE_SETS=$(SETS) \
+        +define+CACHE_ASSOC=$(ASSOC) +define+TLB_ENTRIES=$(TLB) +define+PAGE_BITS=$(PAGE_BITS)
 ifeq ($(PRED),static)
-  BUILD_DIR = obj_static
-  VDEFS     = +define+STATIC_BP
-else
-  BUILD_DIR = obj_dir
-  VDEFS     =
+  VDEFS += +define+STATIC_BP
 endif
+ifeq ($(CACHE),off)
+  VDEFS += +define+NO_CACHE
+endif
+BUILD_DIR = obj_$(PRED)_$(CACHE)_L$(MEM_LAT)_S$(SETS)_A$(ASSOC)_T$(TLB)_P$(PAGE_BITS)
 SIM_BIN    = $(BUILD_DIR)/V$(TOP_MODULE)
 
 PROGRAM    ?= tb/programs/sample_hazards.s
@@ -46,7 +60,7 @@ VFLAGS = --binary --timing --trace --assert -Wall \
          --top-module $(TOP_MODULE) \
          --Mdir $(BUILD_DIR) $(VDEFS)
 
-.PHONY: all build test assemble clean
+.PHONY: all build test assemble clean print-bin
 
 all: test
 
@@ -61,5 +75,8 @@ test: build
 assemble:
 	$(PYTHON) sw/asm.py $(PROGRAM)
 
+print-bin:
+	@echo $(SIM_BIN)
+
 clean:
-	rm -rf obj_dir obj_static *.vcd retire_log.txt golden_log.txt
+	rm -rf obj_dir obj_* *.vcd retire_log.txt golden_log.txt

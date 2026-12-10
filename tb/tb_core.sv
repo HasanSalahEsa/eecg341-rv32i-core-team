@@ -70,9 +70,11 @@ module tb_core;
         $display("tb_core: EBREAK retired at PC=0x%08h after %0d cycles (%s)",
                  retire_pc, cycle_count, program_hex);
         // retired + 1: the EBREAK itself is retiring on this very edge
-        $display("tb_core: STATS cycles=%0d retired=%0d branches=%0d taken=%0d mispredicts=%0d jumps=%0d load_stalls=%0d traps=%0d",
+        $display("tb_core: STATS cycles=%0d retired=%0d branches=%0d taken=%0d mispredicts=%0d jumps=%0d load_stalls=%0d traps=%0d cache_acc=%0d cache_miss=%0d tlb_acc=%0d tlb_miss=%0d mem_stalls=%0d",
                  cycle_count, dut.perf_retired + 32'd1, dut.perf_branches, dut.perf_taken,
-                 dut.perf_mispredicts, dut.perf_jumps, dut.perf_load_stalls, dut.trap_count_q);
+                 dut.perf_mispredicts, dut.perf_jumps, dut.perf_load_stalls, dut.trap_count_q,
+                 dut.perf_cache_acc, dut.perf_cache_miss, dut.perf_tlb_acc, dut.perf_tlb_miss,
+                 dut.perf_mem_stalls);
         $finish;
       end else if (dut.memwb_ctrl_q.reg_write && (dut.memwb_rd_addr_q != 5'd0)) begin
         $fdisplay(trace_fd, "%08h R %0d %08h",
