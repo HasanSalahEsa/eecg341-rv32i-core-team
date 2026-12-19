@@ -18,6 +18,8 @@ SETS      ?= 16
 ASSOC     ?= 1
 TLB       ?= 8
 PAGE_BITS ?= 8
+# COV=on : build with Verilator --coverage (writes coverage.dat, see sw/cov_regress.py)
+COV       ?= off
 
 VDEFS = +define+MEM_LATENCY=$(MEM_LAT) +define+CACHE_SETS=$(SETS) \
         +define+CACHE_ASSOC=$(ASSOC) +define+TLB_ENTRIES=$(TLB) +define+PAGE_BITS=$(PAGE_BITS)
@@ -28,6 +30,15 @@ ifeq ($(CACHE),off)
   VDEFS += +define+NO_CACHE
 endif
 BUILD_DIR = obj_$(PRED)_$(CACHE)_L$(MEM_LAT)_S$(SETS)_A$(ASSOC)_T$(TLB)_P$(PAGE_BITS)
+COVFLAGS =
+MAINFLAGS = --binary
+ifeq ($(COV),on)
+  # Verilator 5.020's generated main() never writes coverage.dat, so use ours
+  COVFLAGS  = --coverage
+  MAINFLAGS = --cc --exe --build
+  COVSRC    = sw/sim_main.cpp
+  BUILD_DIR := $(BUILD_DIR)_COV
+endif
 SIM_BIN    = $(BUILD_DIR)/V$(TOP_MODULE)
 
 PROGRAM    ?= tb/programs/sample_hazards.s
@@ -49,16 +60,17 @@ RTL_SRCS = rtl/rv32i_pkg.sv \
            rtl/branch_predictor.sv \
            rtl/cache.sv \
            rtl/tlb.sv \
+           rtl/core_assertions.sv \
            rtl/core_top.sv
 
 TB_SRCS  = tb/tb_core.sv
 
 # Verilator 5 flags
-VFLAGS = --binary --timing --trace --assert -Wall \
+VFLAGS = $(MAINFLAGS) --timing --trace --assert -Wall \
          --timescale 1ns/1ps \
          -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM \
          --top-module $(TOP_MODULE) \
-         --Mdir $(BUILD_DIR) $(VDEFS)
+         --Mdir $(BUILD_DIR) $(VDEFS) $(COVFLAGS)
 
 .PHONY: all build test assemble clean print-bin
 
@@ -66,8 +78,8 @@ all: test
 
 build: $(SIM_BIN)
 
-$(SIM_BIN): $(RTL_SRCS) $(TB_SRCS)
-	$(VERILATOR) $(VFLAGS) $(RTL_SRCS) $(TB_SRCS)
+$(SIM_BIN): $(RTL_SRCS) $(TB_SRCS) $(COVSRC)
+	$(VERILATOR) $(VFLAGS) $(RTL_SRCS) $(TB_SRCS) $(COVSRC)
 
 test: build
 	$(PYTHON) sw/run_test.py $(PROGRAM) --sim $(SIM_BIN) --max-cycles $(MAX_CYCLES) --trap-vector $(TRAP_VECTOR)
@@ -79,4 +91,4 @@ print-bin:
 	@echo $(SIM_BIN)
 
 clean:
-	rm -rf obj_dir obj_* *.vcd retire_log.txt golden_log.txt
+	rm -rf obj_dir obj_* *.vcd retire_log.txt golden_log.txt coverage.dat coverage_report.md cov_annotate cov_runs

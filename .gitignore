@@ -7,3 +7,8 @@ __pycache__/
 .DS_Store
 
 obj_*/
+
+# Bonus (cov/assert) artifacts
+cov_runs/
+coverage.dat
+cov_annotate/

@@ -400,4 +400,43 @@ module core_top import rv32i_pkg::*; (
     end
   end
 
+  // ============== BONUS: pipeline invariant assertions + functional coverage ==============
+  // Observation only (all ports are inputs): see rtl/core_assertions.sv.
+  core_assertions core_assertions_inst (
+      .clk               (clk),
+      .rst_n             (rst_n),
+      .if_pc             (if_pc),
+      .ifid_valid_q      (ifid_valid_q),
+      .idex_valid_q      (idex_valid_q),
+      .idex_ctrl_q       (idex_ctrl_q),
+      .idex_rs1_addr_q   (idex_rs1_addr_q),
+      .idex_rs2_addr_q   (idex_rs2_addr_q),
+      .idex_pred_taken_q (idex_pred_taken_q),
+      .exmem_valid_q     (exmem_valid_q),
+      .exmem_ctrl_q      (exmem_ctrl_q),
+      .exmem_rd_addr_q   (exmem_rd_addr_q),
+      .memwb_valid_q     (memwb_valid_q),
+      .memwb_ctrl_q      (memwb_ctrl_q),
+      .memwb_rd_addr_q   (memwb_rd_addr_q),
+      .memwb_pc4_q       (memwb_pc4_q),
+      .fwd_a_sel         (fwd_a_sel),
+      .fwd_b_sel         (fwd_b_sel),
+      .stall_if          (stall_if),
+      .bubble_ex         (bubble_ex),
+      .mem_stall         (mem_stall),
+      .redirect_ex       (redirect_ex),
+      .redirect_target_ex(redirect_target_ex),
+      .trap_ex           (trap_ex),
+      .trap_raw_ex       (trap_raw_ex),
+      .trap_cause_ex     (trap_cause_ex),
+      .br_valid_ex       (br_valid_ex),
+      .branch_taken_ex   (branch_taken_ex),
+      .br_mispredict_ex  (br_mispredict_ex),
+      .jump_taken_ex     (jump_taken_ex),
+      .perf_cache_acc    (perf_cache_acc),
+      .perf_cache_miss   (perf_cache_miss),
+      .perf_tlb_acc      (perf_tlb_acc),
+      .perf_tlb_miss     (perf_tlb_miss)
+  );
+
 endmodule : core_top
