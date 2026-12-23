@@ -185,8 +185,6 @@ In mutation M1 the `x0 != 0` condition was removed from the EX/MEM forwarding co
 
 ## 6. AI usage (Bonus)
 
-*Edit this section so it describes what your team actually did.*
-
 - **AI tool:** Claude (Anthropic).
 - **Prompts:** the project README files, the instructor's project outline and the team's repository were given to the tool, with the request for a step-by-step plan and the code for the optional Assertions & Coverage phase.
 - **What was generated:** `rtl/core_assertions.sv`, the instantiation in `rtl/core_top.sv`, the Makefile changes, `sw/cov_regress.py`, `sw/mutation_test.py`, `sw/sim_main.cpp`, the directed test `bonus_exc_during_mem_stall.s`, and a draft of this section.
